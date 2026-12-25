@@ -28,6 +28,22 @@ which helps when you're practicing.
 5. Select the watch and press **Run**. The app shows up in the watch's app list as
    **Wrist Gestures**.
 
+## Phone app
+
+The phone app shows the watch's settings and changes them for you. It also starts and stops
+listening, and shows the last gesture the watch detected.
+
+- Install both apps from the same build. They only talk to each other when they are signed
+  with the same key.
+- Android can refuse to start listening while the watch app is closed. The phone tells you
+  when that happens: open the app on the watch and tap **Start listening**.
+
+## Get the apps without Android Studio
+
+GitHub builds both apps after every push. Open the **Actions** tab, choose the latest
+**Build APKs** run and download `wrist-gestures-apks`. The ZIP holds one APK for the phone and
+one for the watch.
+
 ## Good to know
 
 - **Battery:** while listening, the app keeps the motion sensors and processor on so
@@ -44,7 +60,7 @@ which helps when you're practicing.
 ## How to add your own gesture or action
 
 - **New action:** add an entry to `WatchAction` in
-  `app/src/main/java/com/example/wristgestures/action/WatchAction.kt`, then handle it in
+  `gesture/src/main/kotlin/com/example/wristgestures/action/WatchAction.kt`, then handle it in
   `ActionRunner.run()`.
 - **New gesture:** add an entry to `Gesture` in `gesture/src/main/kotlin/.../Gesture.kt`,
   detect it in `GestureDetector`, and give it a default in `GestureSettings.defaultAction`.
@@ -53,7 +69,10 @@ which helps when you're practicing.
 
 ## Project layout
 
-- `gesture/`: gesture recognition, plain Kotlin, unit tested
+- `gesture/`: gesture recognition and the messages between phone and watch, plain Kotlin, unit tested
+- `phone/`: the phone app
 - `app/.../service/GestureService.kt`: background sensor listening
 - `app/.../action/ActionRunner.kt`: sounds, vibration, screen flash
+- `app/.../link/`: shares the watch's state with the phone and carries out its commands
 - `app/.../ui/`: watch screens (settings list and the flash screen)
+- `site/`: small static website for the Tesla developer app (home page and sign-in return page)

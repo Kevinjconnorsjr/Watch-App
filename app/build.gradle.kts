@@ -15,7 +15,7 @@ android {
         minSdk = 30 // Wear OS 3+; the Galaxy Watch6 Classic runs Wear OS 4 or newer
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1"
+        versionName = "0.1.0"
     }
 
     buildTypes {
@@ -43,6 +43,7 @@ dependencies {
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")

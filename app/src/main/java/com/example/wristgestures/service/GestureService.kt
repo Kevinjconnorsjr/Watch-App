@@ -118,6 +118,7 @@ class GestureService : Service(), SensorEventListener {
 
         listening = true
         GestureEvents.running.value = true
+        GestureEvents.startBlocked.value = false
     }
 
     private fun startInForeground() {

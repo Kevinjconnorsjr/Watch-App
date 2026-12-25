@@ -8,6 +8,8 @@ data class DetectedGesture(val gesture: Gesture, val atMillis: Long)
 /** Shared state between the background service and the watch screen. */
 object GestureEvents {
     val running = MutableStateFlow(false)
+    /** True after the phone asked to start and Android refused; cleared once listening starts. */
+    val startBlocked = MutableStateFlow(false)
     val lastGesture = MutableStateFlow<DetectedGesture?>(null)
 
     /** True while the app's main screen is showing. */

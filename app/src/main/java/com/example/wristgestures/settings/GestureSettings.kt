@@ -5,19 +5,24 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.Gesture
-
-enum class Sensitivity(val label: String, val factor: Float) {
-    LOW("Low", 0.75f),
-    MEDIUM("Medium", 1f),
-    HIGH("High", 1.3f);
-
-    fun next(): Sensitivity = entries[(ordinal + 1) % entries.size]
-}
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 /** Remembers which action each gesture performs, plus the sensitivity. */
 class GestureSettings(context: Context) {
     val prefs: SharedPreferences =
         context.getSharedPreferences("gesture_settings", Context.MODE_PRIVATE)
+
+    fun current() = WatchSettings(Gesture.entries.associateWith(::actionFor), sensitivity)
+
+    /** The current settings, then again after every change, whichever device made it. */
+    fun changes(): Flow<WatchSettings> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(current()) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(current())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     fun actionFor(gesture: Gesture): WatchAction =
         prefs.getString(key(gesture), null)

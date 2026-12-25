@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -94,8 +92,7 @@ private fun GestureScreen(
 ) {
     val running by GestureEvents.running.collectAsState()
     val last by GestureEvents.lastGesture.collectAsState()
-    var actions by remember { mutableStateOf(Gesture.entries.associateWith(settings::actionFor)) }
-    var sensitivity by remember { mutableStateOf(settings.sensitivity) }
+    val chosen by remember { settings.changes() }.collectAsState(initial = settings.current())
     val listState = rememberScalingLazyListState()
 
     MaterialTheme {
@@ -128,13 +125,12 @@ private fun GestureScreen(
                     item {
                         Chip(
                             onClick = {
-                                val next = actions.getValue(gesture).next()
+                                val next = chosen.actions.getValue(gesture).next()
                                 settings.setAction(gesture, next)
-                                actions = actions + (gesture to next)
                                 onPreview(next)
                             },
                             label = { Text(gesture.label) },
-                            secondaryLabel = { Text(actions.getValue(gesture).label) },
+                            secondaryLabel = { Text(chosen.actions.getValue(gesture).label) },
                             colors = ChipDefaults.secondaryChipColors(),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -143,12 +139,9 @@ private fun GestureScreen(
 
                 item {
                     Chip(
-                        onClick = {
-                            sensitivity = sensitivity.next()
-                            settings.sensitivity = sensitivity
-                        },
+                        onClick = { settings.sensitivity = chosen.sensitivity.next() },
                         label = { Text("Sensitivity") },
-                        secondaryLabel = { Text(sensitivity.label) },
+                        secondaryLabel = { Text(chosen.sensitivity.label) },
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
