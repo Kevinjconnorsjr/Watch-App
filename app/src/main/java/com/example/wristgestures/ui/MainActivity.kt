@@ -2,14 +2,15 @@ package com.example.wristgestures.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import com.example.wristgestures.WristGesturesApp
 import com.example.wristgestures.action.ActionRunner
 import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.Gesture
@@ -46,6 +48,12 @@ class MainActivity : ComponentActivity() {
             GestureService.start(this)
         }
 
+    // Finding the car needs these. If they're refused, connecting says so.
+    private val askCarPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            (application as WristGesturesApp).car.pair()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = GestureSettings(this)
@@ -55,7 +63,10 @@ class MainActivity : ComponentActivity() {
                 settings = settings,
                 onStart = ::startListening,
                 onStop = { GestureService.stop(this) },
-                onPreview = preview::run,
+                // Car actions aren't previewed: scrolling past Honk shouldn't honk.
+                onPreview = { if (it.carCommands.isEmpty()) preview.run(it) },
+                onConnectCar = { askCarPermissions.launch(CAR_PERMISSIONS) },
+                onKeepScreenOn = ::keepScreenOn,
             )
         }
     }
@@ -76,13 +87,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startListening() {
-        val needsAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        val needsAsk = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         if (needsAsk) {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             GestureService.start(this)
         }
+    }
+
+    private fun keepScreenOn(on: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
+    }
+
+    private companion object {
+        val CAR_PERMISSIONS = arrayOf(
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        )
     }
 }
 
@@ -92,12 +116,17 @@ private fun GestureScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onPreview: (WatchAction) -> Unit,
+    onConnectCar: () -> Unit,
+    onKeepScreenOn: (Boolean) -> Unit,
 ) {
     val running by GestureEvents.running.collectAsState()
     val last by GestureEvents.lastGesture.collectAsState()
     val mode by GestureEvents.mode.collectAsState()
     val recording by GestureEvents.recording.collectAsState()
     val chosen by remember { settings.changes() }.collectAsState(initial = settings.current())
+    val carMessage by GestureEvents.carMessage.collectAsState()
+    val carPairing by GestureEvents.carPairing.collectAsState()
+    LaunchedEffect(carPairing) { onKeepScreenOn(carPairing) }
     val listState = rememberScalingLazyListState()
 
     MaterialTheme {
@@ -195,6 +224,30 @@ private fun GestureScreen(
                         colors = ChipDefaults.secondaryChipColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                item {
+                    val car = chosen.car
+                    Chip(
+                        onClick = onConnectCar,
+                        enabled = car != null && !carPairing,
+                        label = { Text(if (car?.paired == true) "Car connected" else "Connect to car") },
+                        secondaryLabel = {
+                            Text(
+                                when {
+                                    car == null -> "Add VIN on phone"
+                                    car.paired -> "Tap to reconnect"
+                                    else -> "Sit in the car first"
+                                }
+                            )
+                        },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                carMessage?.let { message ->
+                    item { Text(message, style = MaterialTheme.typography.caption1, textAlign = TextAlign.Center) }
                 }
 
                 item {

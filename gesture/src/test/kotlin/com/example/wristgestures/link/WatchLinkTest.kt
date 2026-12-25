@@ -2,6 +2,7 @@ package com.example.wristgestures.link
 
 import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.Gesture
+import com.example.wristgestures.settings.Car
 import com.example.wristgestures.settings.CustomGesture
 import com.example.wristgestures.settings.Sensitivity
 import com.example.wristgestures.settings.WatchSettings
@@ -19,14 +20,15 @@ class WatchLinkTest {
             Gesture.TWIST to WatchAction.FLASH,
         ),
         sensitivity = Sensitivity.HIGH,
-        custom = listOf(CustomGesture("custom-1", "Lock = car", WatchAction.BEEP), CustomGesture("custom-2", "Círculo", WatchAction.NONE)),
+        custom = listOf(CustomGesture("custom-1", "Lock = car", WatchAction.BEEP), CustomGesture("custom-2", "Círculo", WatchAction.LOCK_CAR)),
+        car = Car("7SAYGDEE0RA000000", paired = true),
     )
 
     @Test
     fun watchStateSurvivesTheTrip() {
         val states = listOf(
-            WatchState(settings, running = true, startBlocked = false, lastGesture = "Lock = car", lastGestureAtMillis = 1_798_000_000_123, WatchMode.RECORDING, RecordingProgress(2, mismatch = true)),
-            WatchState(settings, running = false, startBlocked = true, lastGesture = null, lastGestureAtMillis = 0),
+            WatchState(settings, running = true, startBlocked = false, lastGesture = "Lock = car", lastGestureAtMillis = 1_798_000_000_123, WatchMode.RECORDING, RecordingProgress(2, mismatch = true), carMessage = "Locked = yes"),
+            WatchState(settings.copy(car = null), running = false, startBlocked = true, lastGesture = null, lastGestureAtMillis = 0),
         )
         states.forEach { assertEquals(it, WatchState.decode(it.encode())) }
     }
@@ -43,6 +45,7 @@ class WatchLinkTest {
             WatchCommand.SetCustomAction("custom-1", WatchAction.CHIME),
             WatchCommand.RenameCustom("custom-1", "a = b"),
             WatchCommand.DeleteCustom("custom-1"),
+            WatchCommand.SetCar("7SAYGDEE0RA000000"),
         )
         commands.forEach { assertEquals(it, WatchCommand.decode(it.path, it.payload)) }
     }
@@ -56,7 +59,7 @@ class WatchLinkTest {
             assertFailsWith<IllegalArgumentException>(broken) { WatchState.decode(broken.encodeToByteArray()) }
         }
 
-        val brokenCommands = listOf("/wrist-gestures/unknown" to "", WatchCommand.SetAction.PATH to "FLICK", WatchCommand.SetAction.PATH to "WAVE=BEEP", WatchCommand.RenameCustom.PATH to "custom-1= \n ")
+        val brokenCommands = listOf("/wrist-gestures/unknown" to "", WatchCommand.SetAction.PATH to "FLICK", WatchCommand.SetAction.PATH to "WAVE=BEEP", WatchCommand.RenameCustom.PATH to "custom-1= \n ", WatchCommand.SetCar.PATH to "MYCAR")
         brokenCommands.forEach { (path, payload) ->
             assertFailsWith<IllegalArgumentException>("$path $payload") { WatchCommand.decode(path, payload.encodeToByteArray()) }
         }

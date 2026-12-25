@@ -1,7 +1,9 @@
 package com.example.wristgestures.link
 
 import com.example.wristgestures.action.WatchAction
+import com.example.wristgestures.car.cleanVin
 import com.example.wristgestures.gesture.Gesture
+import com.example.wristgestures.settings.Car
 import com.example.wristgestures.settings.CustomGesture
 import com.example.wristgestures.settings.Sensitivity
 import com.example.wristgestures.settings.WatchSettings
@@ -37,6 +39,8 @@ data class WatchState(
     val lastGestureAtMillis: Long,
     val mode: WatchMode = WatchMode.ACTING,
     val recording: RecordingProgress = RecordingProgress(),
+    /** How the last request to the car went, or what to do next while connecting to it. */
+    val carMessage: String? = null,
 ) {
     fun encode(): ByteArray = buildList {
         settings.actions.forEach { (gesture, action) -> add("action.${gesture.name}=${action.name}") }
@@ -49,6 +53,9 @@ data class WatchState(
         add("mode=${mode.name}")
         add("recorded=${recording.accepted}")
         add("recordingMismatch=${recording.mismatch}")
+        add("carVin=${settings.car?.vin.orEmpty()}")
+        add("carPaired=${settings.car?.paired ?: false}")
+        add("carMessage=${carMessage.orEmpty().replace('\n', ' ')}")
     }.joinToString("\n").encodeToByteArray()
 
     companion object {
@@ -66,6 +73,7 @@ data class WatchState(
                         val (action, name) = splitPair(value)
                         CustomGesture(key.removePrefix(CUSTOM), name, WatchAction.valueOf(action))
                     },
+                    car = field("carVin").ifEmpty { null }?.let { Car(it, field("carPaired").toBooleanStrict()) },
                 ),
                 running = field("running").toBooleanStrict(),
                 startBlocked = field("startBlocked").toBooleanStrict(),
@@ -73,6 +81,7 @@ data class WatchState(
                 lastGestureAtMillis = field("lastGestureAt").toLong(),
                 mode = WatchMode.valueOf(field("mode")),
                 recording = RecordingProgress(field("recorded").toInt(), field("recordingMismatch").toBooleanStrict()),
+                carMessage = field("carMessage").ifEmpty { null },
             )
         }
     }
@@ -110,6 +119,12 @@ sealed class WatchCommand(val path: String, text: String = "") {
         }
     }
 
+    data class SetCar(val vin: String) : WatchCommand(PATH, vin) {
+        companion object {
+            const val PATH = "/wrist-gestures/set-car"
+        }
+    }
+
     data class SetAction(val gesture: Gesture, val action: WatchAction) :
         WatchCommand(PATH, "${gesture.name}=${action.name}") {
         companion object {
@@ -142,6 +157,7 @@ sealed class WatchCommand(val path: String, text: String = "") {
                 RenameCustom(id, requireNotNull(CustomGesture.cleanName(typed)) { "Empty name" })
             }
             DeleteCustom.PATH -> DeleteCustom(payload.decodeToString())
+            SetCar.PATH -> SetCar(requireNotNull(cleanVin(payload.decodeToString())) { "Not a VIN" })
             SetSensitivity.PATH -> SetSensitivity(Sensitivity.valueOf(payload.decodeToString()))
             else -> throw IllegalArgumentException("Unknown command $path")
         }

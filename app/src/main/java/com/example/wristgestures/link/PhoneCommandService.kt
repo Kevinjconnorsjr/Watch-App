@@ -26,6 +26,7 @@ class PhoneCommandService : WearableListenerService() {
             is WatchCommand.SetCustomAction -> GestureSettings(this).setCustomAction(command.id, command.action)
             is WatchCommand.RenameCustom -> GestureSettings(this).renameCustom(command.id, command.name)
             is WatchCommand.DeleteCustom -> GestureSettings(this).deleteCustom(command.id)
+            is WatchCommand.SetCar -> GestureSettings(this).carVin = command.vin
             is WatchCommand.SetAction -> GestureSettings(this).setAction(command.gesture, command.action)
             is WatchCommand.SetSensitivity -> GestureSettings(this).sensitivity = command.sensitivity
         }

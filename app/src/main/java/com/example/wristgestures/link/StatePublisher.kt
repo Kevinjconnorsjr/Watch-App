@@ -19,9 +19,9 @@ class StatePublisher(private val context: Context) {
             GestureEvents.running,
             GestureEvents.startBlocked,
             GestureEvents.lastGesture,
-            combine(GestureEvents.mode, GestureEvents.recording, ::Pair),
-        ) { settings, running, startBlocked, last, (mode, recording) ->
-            WatchState(settings, running, startBlocked, last?.name, last?.atMillis ?: 0, mode, recording)
+            combine(GestureEvents.mode, GestureEvents.recording, GestureEvents.carMessage, ::Triple),
+        ) { settings, running, startBlocked, last, (mode, recording, carMessage) ->
+            WatchState(settings, running, startBlocked, last?.name, last?.atMillis ?: 0, mode, recording, carMessage)
         }
         scope.launch { states.collect(::publish) }
     }

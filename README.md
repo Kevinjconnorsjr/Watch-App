@@ -1,8 +1,8 @@
 # Wrist Gestures
 
-A Wear OS app for the Samsung Galaxy Watch6 Classic (it works on any Wear OS 3+ watch).
+A Wear OS app for the Samsung Galaxy Watch6 Classic (it works on any Wear OS 4+ watch).
 It recognizes your own wrist motions and does something for each one: plays a sound,
-flashes the screen or vibrates.
+flashes the screen, vibrates, or asks your Tesla to lock.
 
 | Gesture | How to do it | Default action |
 |---|---|---|
@@ -12,7 +12,8 @@ flashes the screen or vibrates.
 
 On the watch, tap a gesture to change its action. The watch plays each choice as you
 pick it. The options are Do nothing, Beep, Chime (the watch's notification sound),
-Flash screen and Vibrate. Set **Sensitivity** to High if gestures are hard to trigger,
+Flash screen, Vibrate, Fart noise and the car actions below. Car actions aren't played as
+you pick them. Set **Sensitivity** to High if gestures are hard to trigger,
 or Low if they fire by accident. The top button shows the last gesture it detected,
 which helps when you're practicing.
 
@@ -39,6 +40,25 @@ Rename or delete a recorded gesture in the phone app. Use **Test gestures** to s
 recognises without running any actions. Motions between 0.2 and 3 seconds long work, and clear,
 unusual ones work best. While you have recorded gestures, the built-in ones respond slightly
 later, because the watch waits for the motion to end to see which gesture it was.
+
+## Control your Tesla
+
+The watch talks to the car directly over Bluetooth. It needs no internet, Tesla sign-in or server.
+
+1. In the phone app, enter your car's VIN and tap **Save VIN**.
+2. Sit in the car with a key card. On the watch, tap **Connect to car** and allow Nearby devices and
+   Location. Android only lets an app find the car when it has both, and Location must be turned on.
+3. When the watch vibrates, tap the key card on the car's card reader and confirm on the car's screen.
+4. Give a gesture one of these actions: Lock car, Flash car lights, Mini car light show, Honk car horn.
+
+Two short vibrations mean the car confirmed. One long vibration means it didn't work, and both apps
+show why.
+
+- **Security:** the watch gets a driver key, which Android keeps in secure storage. This app has no
+  unlock action, but the key itself could unlock and drive the car. If you lose the watch, delete its
+  key on the car's screen under **Controls, Locks**.
+- **Light show:** Tesla doesn't let apps start its real light shows, so this flashes the headlights 6 times.
+- **Fart noise** plays on the watch. Tesla's command library can't play it through the car's speaker.
 
 ## Phone app
 
@@ -85,6 +105,8 @@ one for the watch.
 - `phone/`: the phone app
 - `app/.../service/GestureService.kt`: background sensor listening
 - `app/.../action/ActionRunner.kt`: sounds, vibration, screen flash
+- `app/.../car/`: the watch's Bluetooth connection to the car and its key
+- `gesture/.../car/`: Tesla's signed command protocol, plain Kotlin, unit tested
 - `app/.../link/`: shares the watch's state with the phone and carries out its commands
 - `app/.../ui/`: watch screens (settings list and the flash screen)
 - `site/`: small static website for the Tesla developer app (home page and sign-in return page)

@@ -1,6 +1,9 @@
 # Changelog
 
 ## v0.1.0 - 2026-12-25
+- a gesture can lock your Tesla, flash its lights, play a mini light show or honk, straight from the watch over Bluetooth
+- a gesture can play a fart noise on the watch
+- the watch app needs Wear OS 4 or newer
 - your own wrist motions can be recorded, named and given an action, from the watch or the phone
 - a test mode shows which gesture the watch recognises without running its action
 - a phone app chooses what each gesture does, sets the sensitivity, starts and stops listening, and shows the last gesture

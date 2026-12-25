@@ -16,7 +16,7 @@ class GestureSettings(context: Context) {
     val prefs: SharedPreferences =
         context.getSharedPreferences("gesture_settings", Context.MODE_PRIVATE)
 
-    fun current() = WatchSettings(Gesture.entries.associateWith(::actionFor), sensitivity, customGestures())
+    fun current() = WatchSettings(Gesture.entries.associateWith(::actionFor), sensitivity, customGestures(), carVin?.let { Car(it, paired = carAddress != null) })
 
     /** The current settings, then again after every change, whichever device made it. */
     fun changes(): Flow<WatchSettings> = callbackFlow {
@@ -39,6 +39,22 @@ class GestureSettings(context: Context) {
             ?.let { saved -> Sensitivity.entries.firstOrNull { it.name == saved } }
             ?: Sensitivity.MEDIUM
         set(value) = prefs.edit { putString(KEY_SENSITIVITY, value.name) }
+
+    /** Changing the VIN means a different car, which has to be connected again. */
+    var carVin: String?
+        get() = prefs.getString(KEY_CAR_VIN, null)
+        set(value) {
+            if (value == carVin) return
+            prefs.edit {
+                putString(KEY_CAR_VIN, value)
+                remove(KEY_CAR_ADDRESS)
+            }
+        }
+
+    /** The car's Bluetooth address, saved once the car has accepted the watch's key. */
+    var carAddress: String?
+        get() = prefs.getString(KEY_CAR_ADDRESS, null)
+        set(value) = prefs.edit { putString(KEY_CAR_ADDRESS, value) }
 
     fun customGestures(): List<CustomGesture> = customIds().map { id ->
         CustomGesture(
@@ -90,6 +106,8 @@ class GestureSettings(context: Context) {
     companion object {
         const val KEY_CUSTOM_IDS = "custom_ids"
         const val KEY_SENSITIVITY = "sensitivity"
+        private const val KEY_CAR_VIN = "car_vin"
+        private const val KEY_CAR_ADDRESS = "car_address"
         private const val KEY_CUSTOM_COUNT = "custom_count"
 
         fun defaultAction(gesture: Gesture): WatchAction = when (gesture) {

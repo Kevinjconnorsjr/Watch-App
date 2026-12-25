@@ -5,20 +5,20 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.RingtoneManager
 import android.media.ToneGenerator
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.wristgestures.R
+import com.example.wristgestures.WristGesturesApp
 import com.example.wristgestures.service.GestureEvents
 import com.example.wristgestures.ui.FlashActivity
 
-/** Performs a [WatchAction]: plays a sound, flashes the screen or vibrates. */
+/** Performs a [WatchAction]: plays a sound, flashes the screen, vibrates or asks the car for something. */
 class ActionRunner(private val context: Context) {
 
     // Media volume, so the watch's volume buttons/settings control it.
@@ -26,13 +26,8 @@ class ActionRunner(private val context: Context) {
         ToneGenerator(AudioManager.STREAM_MUSIC, ToneGenerator.MAX_VOLUME)
     }.getOrNull()
 
-    private val vibrator: Vibrator =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java).defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Vibrator::class.java)
-        }
+    private val car = (context.applicationContext as WristGesturesApp).car
+    private var fart: AudioTrack? = null
 
     fun run(action: WatchAction) {
         when (action) {
@@ -40,12 +35,15 @@ class ActionRunner(private val context: Context) {
             WatchAction.BEEP -> beep()
             WatchAction.CHIME -> chime()
             WatchAction.FLASH -> flash()
-            WatchAction.VIBRATE -> vibrate()
+            WatchAction.VIBRATE -> context.vibrate(0, 80, 60, 80, 60, 250)
+            WatchAction.FART -> fart()
+            WatchAction.LOCK_CAR, WatchAction.CAR_LIGHTS, WatchAction.CAR_LIGHT_SHOW, WatchAction.CAR_HORN -> car.run(action)
         }
     }
 
     fun release() {
         tones?.release()
+        fart?.release()
     }
 
     private fun beep() {
@@ -59,8 +57,25 @@ class ActionRunner(private val context: Context) {
         if (ringtone != null) ringtone.play() else tones?.startTone(ToneGenerator.TONE_CDMA_PIP, 400)
     }
 
-    private fun vibrate() {
-        vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 80, 60, 80, 60, 250), -1))
+    private fun fart() {
+        val sound = fartSound()
+        fart?.release()
+        fart = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(FART_SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(sound.size * Short.SIZE_BYTES)
+            .build()
+            .apply {
+                write(sound, 0, sound.size)
+                play()
+            }
     }
 
     private fun flash() {

@@ -22,9 +22,13 @@ data class CustomGesture(val id: String, val name: String, val action: WatchActi
     }
 }
 
+/** The user's car. [paired] is true once the car has accepted the watch's key. */
+data class Car(val vin: String, val paired: Boolean)
+
 /** Everything the user can choose: an action for each gesture, their own gestures, and the sensitivity. */
 data class WatchSettings(
     val actions: Map<Gesture, WatchAction>,
     val sensitivity: Sensitivity,
     val custom: List<CustomGesture> = emptyList(),
+    val car: Car? = null,
 )

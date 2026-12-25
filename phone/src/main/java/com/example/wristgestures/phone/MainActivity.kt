@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.wristgestures.action.WatchAction
+import com.example.wristgestures.car.cleanVin
 import com.example.wristgestures.gesture.Gesture
 import com.example.wristgestures.gesture.GestureEngine
 import com.example.wristgestures.link.WatchCommand
@@ -98,6 +99,7 @@ private fun ControlScreen(state: ConnectionState, onRefresh: () -> Unit, onComma
             ActionsCard(watch, connected, onCommand)
             CustomGesturesCard(watch, connected, onCommand)
             SensitivityCard(watch, connected, onCommand)
+            CarCard(watch, connected, onCommand)
         } else {
             Text("Install Wrist Gestures on your watch and open it once. Its settings will then appear here.")
         }
@@ -264,6 +266,34 @@ private fun SensitivityCard(watch: WatchState, enabled: Boolean, onCommand: (Wat
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CarCard(watch: WatchState, enabled: Boolean, onCommand: (WatchCommand) -> Unit) {
+    val car = watch.settings.car
+    var typed by remember(car?.vin) { mutableStateOf(car?.vin.orEmpty()) }
+    val vin = cleanVin(typed)
+    SettingsCard(title = if (car?.paired == true) "Tesla connected" else "Connect your Tesla") {
+        if (car == null) {
+            Text("Enter your car's VIN. It's in the Tesla app and on the car's screen under Controls, Software.")
+        } else if (!car.paired) {
+            Text("Now sit in the car with a key card, open Wrist Gestures on the watch and tap Connect to car.")
+        } else {
+            Text("You can give any gesture a car action. They work while the watch is within Bluetooth range of the car.")
+        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = { Text("VIN") },
+            supportingText = { if (typed.isNotBlank() && vin == null) Text("A VIN has 17 letters and numbers, never I, O or Q") },
+            singleLine = true,
+            enabled = enabled,
+        )
+        if (vin != null && vin != car?.vin) {
+            Button(onClick = { onCommand(WatchCommand.SetCar(vin)) }, enabled = enabled) { Text("Save VIN") }
+        }
+        watch.carMessage?.let { Text("Last message: $it") }
     }
 }
 

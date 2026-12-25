@@ -15,6 +15,10 @@ object GestureEvents {
     val recording = MutableStateFlow(RecordingProgress())
     val lastGesture = MutableStateFlow<DetectedGesture?>(null)
 
+    /** How the last request to the car went, or what to do next while connecting to it. */
+    val carMessage = MutableStateFlow<String?>(null)
+    val carPairing = MutableStateFlow(false)
+
     /** True while the app's main screen is showing. */
     @Volatile
     var uiVisible = false

@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.wristgestures"
-        minSdk = 30 // Wear OS 3+; the Galaxy Watch6 Classic runs Wear OS 4 or newer
+        minSdk = 33 // Wear OS 4+, for its Bluetooth and secure key features
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
