@@ -83,8 +83,8 @@ phone connection. You can also tap **Update app** on the watch.
 
 Android only accepts updates signed with the same key. To keep that key, add a repository secret
 named `SIGNING_PASSWORD` with at least 32 random characters. The build then stores the key on the
-latest build page, encrypted with that password. Without the secret, GitHub deletes the key after 7
-days without a build, and both apps would have to be uninstalled and installed again.
+latest build page, encrypted with that password. Without the secret, the build stops. If the password
+or the stored key is lost, both apps have to be uninstalled and installed again.
 
 ## Good to know
 
