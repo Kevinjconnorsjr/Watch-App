@@ -22,20 +22,31 @@ class PhoneCommandService : WearableListenerService() {
             WatchCommand.Stop -> GestureService.stop(this)
             // Receiving any message starts the app process, which publishes the current state.
             WatchCommand.SendState -> Log.d(TAG, "The phone asked for the current state")
+            is WatchCommand.SetMode -> setMode(command.mode)
+            is WatchCommand.SetCustomAction -> GestureSettings(this).setCustomAction(command.id, command.action)
+            is WatchCommand.RenameCustom -> GestureSettings(this).renameCustom(command.id, command.name)
+            is WatchCommand.DeleteCustom -> GestureSettings(this).deleteCustom(command.id)
             is WatchCommand.SetAction -> GestureSettings(this).setAction(command.gesture, command.action)
             is WatchCommand.SetSensitivity -> GestureSettings(this).sensitivity = command.sensitivity
         }
     }
 
+    /** Testing and recording need the sensors, so they start listening first. */
+    private fun setMode(mode: WatchMode) {
+        if (mode != WatchMode.ACTING && !GestureEvents.running.value && !startListening()) return
+        GestureEvents.mode.value = mode
+    }
+
     /** Android may refuse to start listening in the background, so the phone is told when it does. */
-    private fun startListening() {
+    private fun startListening(): Boolean =
         try {
             GestureService.start(this)
+            true
         } catch (e: IllegalStateException) {
             Log.w(TAG, "Android needs the watch app open before it can start listening", e)
             GestureEvents.startBlocked.value = true
+            false
         }
-    }
 
     private companion object {
         const val TAG = "PhoneCommandService"

@@ -28,6 +28,18 @@ which helps when you're practicing.
 5. Select the watch and press **Run**. The app shows up in the watch's app list as
    **Wrist Gestures**.
 
+## Record your own gestures
+
+1. Tap **Record a gesture** on the watch or in the phone app.
+2. Hold your wrist still for a second, do your motion, then hold still until the watch vibrates.
+3. Repeat it until 3 repetitions are accepted. A repetition that looks too different has to be done again.
+4. Choose an action for the new gesture. It does nothing until you do.
+
+Rename or delete a recorded gesture in the phone app. Use **Test gestures** to see what the watch
+recognises without running any actions. Motions between 0.2 and 3 seconds long work, and clear,
+unusual ones work best. While you have recorded gestures, the built-in ones respond slightly
+later, because the watch waits for the motion to end to see which gesture it was.
+
 ## Phone app
 
 The phone app shows the watch's settings and changes them for you. It also starts and stops

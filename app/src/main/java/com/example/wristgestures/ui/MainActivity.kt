@@ -28,6 +28,9 @@ import androidx.wear.compose.material.TimeText
 import com.example.wristgestures.action.ActionRunner
 import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.Gesture
+import com.example.wristgestures.gesture.GestureEngine
+import com.example.wristgestures.link.RecordingProgress
+import com.example.wristgestures.link.WatchMode
 import com.example.wristgestures.service.GestureEvents
 import com.example.wristgestures.service.GestureService
 import com.example.wristgestures.settings.GestureSettings
@@ -92,6 +95,8 @@ private fun GestureScreen(
 ) {
     val running by GestureEvents.running.collectAsState()
     val last by GestureEvents.lastGesture.collectAsState()
+    val mode by GestureEvents.mode.collectAsState()
+    val recording by GestureEvents.recording.collectAsState()
     val chosen by remember { settings.changes() }.collectAsState(initial = settings.current())
     val listState = rememberScalingLazyListState()
 
@@ -111,8 +116,9 @@ private fun GestureScreen(
                             Text(
                                 when {
                                     !running -> "Off"
+                                    mode == WatchMode.RECORDING -> "Recording"
                                     last == null -> "Waiting for a gesture"
-                                    else -> "Last: ${last!!.gesture.label}"
+                                    else -> "Last: ${last!!.name}"
                                 }
                             )
                         },
@@ -137,6 +143,50 @@ private fun GestureScreen(
                     }
                 }
 
+                chosen.custom.forEach { gesture ->
+                    item {
+                        Chip(
+                            onClick = {
+                                val next = gesture.action.next()
+                                settings.setCustomAction(gesture.id, next)
+                                onPreview(next)
+                            },
+                            label = { Text(gesture.name) },
+                            secondaryLabel = { Text(gesture.action.label) },
+                            colors = ChipDefaults.secondaryChipColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                item {
+                    val active = mode == WatchMode.RECORDING
+                    Chip(
+                        onClick = {
+                            GestureEvents.mode.value = if (active) WatchMode.ACTING else WatchMode.RECORDING
+                            if (!running) onStart()
+                        },
+                        label = { Text(if (active) "Cancel recording" else "Record a gesture") },
+                        secondaryLabel = { Text(if (active) recordingHint(recording) else "Do it ${GestureEngine.REPETITIONS} times") },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                item {
+                    val active = mode == WatchMode.TESTING
+                    Chip(
+                        onClick = {
+                            GestureEvents.mode.value = if (active) WatchMode.ACTING else WatchMode.TESTING
+                            if (!running) onStart()
+                        },
+                        label = { Text(if (active) "Stop testing" else "Test gestures") },
+                        secondaryLabel = { Text(if (active) last?.name ?: "Try a gesture" else "Actions stay off") },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
                 item {
                     Chip(
                         onClick = { settings.sensitivity = chosen.sensitivity.next() },
@@ -158,4 +208,10 @@ private fun GestureScreen(
             }
         }
     }
+}
+
+private fun recordingHint(progress: RecordingProgress): String = when {
+    progress.mismatch -> "Too different, try again"
+    progress.accepted == 0 -> "Do your gesture"
+    else -> "Again: ${progress.accepted} of ${GestureEngine.REPETITIONS} done"
 }

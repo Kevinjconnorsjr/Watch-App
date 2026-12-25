@@ -11,8 +11,20 @@ enum class Sensitivity(val label: String, val factor: Float) {
     fun next(): Sensitivity = entries[(ordinal + 1) % entries.size]
 }
 
-/** Everything the user can choose: one action for each gesture, and the sensitivity. */
+/** A gesture the user recorded. */
+data class CustomGesture(val id: String, val name: String, val action: WatchAction) {
+    companion object {
+        private const val MAX_NAME_LENGTH = 30
+
+        /** Makes typed text safe to use as a name, or returns null when nothing is left of it. */
+        fun cleanName(typed: String): String? =
+            typed.trim().replace(Regex("\\s+"), " ").take(MAX_NAME_LENGTH).trim().ifEmpty { null }
+    }
+}
+
+/** Everything the user can choose: an action for each gesture, their own gestures, and the sensitivity. */
 data class WatchSettings(
     val actions: Map<Gesture, WatchAction>,
     val sensitivity: Sensitivity,
+    val custom: List<CustomGesture> = emptyList(),
 )

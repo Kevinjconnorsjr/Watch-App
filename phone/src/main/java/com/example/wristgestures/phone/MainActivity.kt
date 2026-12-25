@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -24,6 +25,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,8 +44,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.Gesture
+import com.example.wristgestures.gesture.GestureEngine
 import com.example.wristgestures.link.WatchCommand
+import com.example.wristgestures.link.WatchMode
 import com.example.wristgestures.link.WatchState
+import com.example.wristgestures.settings.CustomGesture
 import com.example.wristgestures.settings.Sensitivity
 import java.util.Date
 
@@ -91,6 +96,7 @@ private fun ControlScreen(state: ConnectionState, onRefresh: () -> Unit, onComma
             val connected = state.watchName != null
             ListeningCard(watch, connected, onCommand)
             ActionsCard(watch, connected, onCommand)
+            CustomGesturesCard(watch, connected, onCommand)
             SensitivityCard(watch, connected, onCommand)
         } else {
             Text("Install Wrist Gestures on your watch and open it once. Its settings will then appear here.")
@@ -119,7 +125,7 @@ private fun ListeningCard(watch: WatchState, enabled: Boolean, onCommand: (Watch
             if (last == null) {
                 "No gesture detected yet"
             } else {
-                "Last gesture: ${last.label} at ${DateFormat.getTimeFormat(context).format(Date(watch.lastGestureAtMillis))}"
+                "Last gesture: $last at ${DateFormat.getTimeFormat(context).format(Date(watch.lastGestureAtMillis))}"
             }
         )
         if (watch.startBlocked) {
@@ -151,6 +157,78 @@ private fun ActionsCard(watch: WatchState, enabled: Boolean, onCommand: (WatchCo
             }
         }
     }
+}
+
+@Composable
+private fun CustomGesturesCard(watch: WatchState, enabled: Boolean, onCommand: (WatchCommand) -> Unit) {
+    var editing by remember { mutableStateOf<CustomGesture?>(null) }
+    SettingsCard(title = "Your own gestures") {
+        when (watch.mode) {
+            WatchMode.RECORDING -> Text(recordingInstructions(watch))
+            WatchMode.TESTING -> Text("Test mode is on. Try a gesture and its name appears under Last gesture. Actions stay off.")
+            WatchMode.ACTING -> Text("Record any wrist motion, then choose what it does. Test mode shows what the watch recognises without running actions.")
+        }
+        watch.settings.custom.forEach { gesture ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(gesture.name, style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = { editing = gesture }, enabled = enabled) { Text("Rename or delete") }
+                }
+                ActionPicker(gesture.action, enabled) { onCommand(WatchCommand.SetCustomAction(gesture.id, it)) }
+            }
+        }
+        ModeButton(watch, WatchMode.RECORDING, "Record a gesture", "Cancel recording", enabled, onCommand)
+        ModeButton(watch, WatchMode.TESTING, "Test gestures", "Stop testing", enabled, onCommand)
+    }
+    editing?.let { gesture ->
+        EditDialog(gesture, onDismiss = { editing = null }) { command ->
+            editing = null
+            onCommand(command)
+        }
+    }
+}
+
+private fun recordingInstructions(watch: WatchState): String {
+    val done = watch.recording.accepted
+    return when {
+        watch.recording.mismatch -> "That one looked different from the first. Hold still, then try it again."
+        done == 0 -> "Hold your wrist still for a second, then do your gesture. Hold still again until the watch vibrates."
+        else -> "Got it. $done of ${GestureEngine.REPETITIONS} done. Do the same gesture again."
+    }
+}
+
+@Composable
+private fun ModeButton(
+    watch: WatchState,
+    mode: WatchMode,
+    startLabel: String,
+    stopLabel: String,
+    enabled: Boolean,
+    onCommand: (WatchCommand) -> Unit,
+) {
+    if (watch.mode == mode) {
+        OutlinedButton(onClick = { onCommand(WatchCommand.SetMode(WatchMode.ACTING)) }, enabled = enabled) { Text(stopLabel) }
+    } else {
+        Button(onClick = { onCommand(WatchCommand.SetMode(mode)) }, enabled = enabled) { Text(startLabel) }
+    }
+}
+
+@Composable
+private fun EditDialog(gesture: CustomGesture, onDismiss: () -> Unit, onCommand: (WatchCommand) -> Unit) {
+    var typed by remember { mutableStateOf(gesture.name) }
+    val name = CustomGesture.cleanName(typed)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit gesture") },
+        text = { OutlinedTextField(value = typed, onValueChange = { typed = it }, label = { Text("Name") }, singleLine = true) },
+        confirmButton = {
+            TextButton(
+                onClick = { name?.let { onCommand(WatchCommand.RenameCustom(gesture.id, it)) } },
+                enabled = name != null,
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { onCommand(WatchCommand.DeleteCustom(gesture.id)) }) { Text("Delete") } },
+    )
 }
 
 @Composable

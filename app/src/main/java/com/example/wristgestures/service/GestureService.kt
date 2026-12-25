@@ -21,29 +21,40 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.wristgestures.R
 import com.example.wristgestures.action.ActionRunner
+import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.DetectorConfig
 import com.example.wristgestures.gesture.Gesture
-import com.example.wristgestures.gesture.GestureDetector
+import com.example.wristgestures.gesture.GestureEngine
 import com.example.wristgestures.gesture.GravityFilter
+import com.example.wristgestures.gesture.Motion
+import com.example.wristgestures.link.RecordingProgress
+import com.example.wristgestures.link.WatchMode
 import com.example.wristgestures.settings.GestureSettings
 import com.example.wristgestures.ui.MainActivity
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Listens to the motion sensors in the background (as a foreground service with an
  * ongoing notification) and runs the chosen action whenever a gesture is detected.
  */
-class GestureService : Service(), SensorEventListener {
+class GestureService : Service(), SensorEventListener, GestureEngine.Listener {
 
     private lateinit var sensorManager: SensorManager
     private lateinit var settings: GestureSettings
     private lateinit var actions: ActionRunner
-    private lateinit var detector: GestureDetector
+    private lateinit var engine: GestureEngine
+    private val scope = MainScope()
     private var wakeLock: PowerManager.WakeLock? = null
     private val gravityFilter = GravityFilter()
     private var listening = false
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == GestureSettings.KEY_SENSITIVITY) detector.config = currentConfig()
+        when (key) {
+            GestureSettings.KEY_SENSITIVITY -> applySensitivity()
+            GestureSettings.KEY_CUSTOM_IDS -> engine.customGestures = settings.templates()
+        }
     }
 
     override fun onCreate() {
@@ -51,7 +62,9 @@ class GestureService : Service(), SensorEventListener {
         sensorManager = getSystemService(SensorManager::class.java)
         settings = GestureSettings(this)
         actions = ActionRunner(this)
-        detector = GestureDetector(currentConfig(), ::onGesture)
+        engine = GestureEngine(listener = this)
+        applySensitivity()
+        engine.customGestures = settings.templates()
         settings.prefs.registerOnSharedPreferenceChangeListener(settingsListener)
     }
 
@@ -71,6 +84,8 @@ class GestureService : Service(), SensorEventListener {
         wakeLock?.takeIf { it.isHeld }?.release()
         settings.prefs.unregisterOnSharedPreferenceChangeListener(settingsListener)
         actions.release()
+        scope.cancel()
+        GestureEvents.mode.value = WatchMode.ACTING
         GestureEvents.running.value = false
         super.onDestroy()
     }
@@ -81,23 +96,56 @@ class GestureService : Service(), SensorEventListener {
         val timeMs = event.timestamp / 1_000_000
         val v = event.values
         when (event.sensor.type) {
-            Sensor.TYPE_LINEAR_ACCELERATION -> detector.onLinearAcceleration(timeMs, v[0], v[1], v[2])
+            Sensor.TYPE_LINEAR_ACCELERATION -> engine.onLinearAcceleration(timeMs, v[0], v[1], v[2])
             Sensor.TYPE_ACCELEROMETER -> {
                 val linear = gravityFilter.linear(v[0], v[1], v[2])
-                detector.onLinearAcceleration(timeMs, linear[0], linear[1], linear[2])
+                engine.onLinearAcceleration(timeMs, linear[0], linear[1], linear[2])
             }
-            Sensor.TYPE_GYROSCOPE -> detector.onGyroscope(timeMs, v[0], v[1], v[2])
+            Sensor.TYPE_GYROSCOPE -> engine.onGyroscope(timeMs, v[0], v[1], v[2])
         }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun onGesture(gesture: Gesture) {
-        GestureEvents.lastGesture.value = DetectedGesture(gesture, System.currentTimeMillis())
-        actions.run(settings.actionFor(gesture))
+    override fun onGesture(id: String) {
+        val builtIn = Gesture.entries.firstOrNull { it.name == id }
+        val custom = settings.customGestures().firstOrNull { it.id == id }
+        val name = builtIn?.label ?: custom?.name ?: return Unit.also { Log.w(TAG, "$id was deleted") }
+        GestureEvents.lastGesture.value = DetectedGesture(name, System.currentTimeMillis())
+        if (GestureEvents.mode.value == WatchMode.ACTING) {
+            actions.run(builtIn?.let(settings::actionFor) ?: custom?.action ?: WatchAction.NONE)
+        }
     }
 
-    private fun currentConfig() = DetectorConfig().scaled(settings.sensitivity.factor)
+    override fun onRecordingProgress(accepted: Int, mismatch: Boolean) {
+        GestureEvents.recording.value = RecordingProgress(accepted, mismatch)
+        if (!mismatch) actions.run(WatchAction.VIBRATE)
+    }
+
+    override fun onRecorded(templates: List<Motion>) {
+        settings.addCustom(templates)
+        GestureEvents.mode.value = WatchMode.ACTING
+    }
+
+    override fun onRecordingTimedOut() {
+        Log.i(TAG, "Recording stopped because no gesture was finished in time")
+        GestureEvents.mode.value = WatchMode.ACTING
+    }
+
+    private fun onModeChanged(mode: WatchMode) {
+        if (mode == WatchMode.RECORDING) {
+            GestureEvents.recording.value = RecordingProgress()
+            engine.startRecording()
+        } else {
+            engine.cancelRecording()
+        }
+    }
+
+    private fun applySensitivity() {
+        val factor = settings.sensitivity.factor
+        engine.config = DetectorConfig().scaled(factor)
+        engine.sensitivity = factor
+    }
 
     private fun startListening() {
         val accel = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
@@ -116,6 +164,7 @@ class GestureService : Service(), SensorEventListener {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WristGestures:listening")
             .apply { acquire() }
 
+        scope.launch { GestureEvents.mode.collect(::onModeChanged) }
         listening = true
         GestureEvents.running.value = true
         GestureEvents.startBlocked.value = false
