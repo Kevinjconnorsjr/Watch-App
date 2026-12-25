@@ -70,11 +70,21 @@ listening, and shows the last gesture the watch detected.
 - Android can refuse to start listening while the watch app is closed. The phone tells you
   when that happens: open the app on the watch and tap **Start listening**.
 
-## Get the apps without Android Studio
+## Update both apps from your phone
 
-GitHub builds both apps after every push. Open the **Actions** tab, choose the latest
-**Build APKs** run and download `wrist-gestures-apks`. The ZIP holds one APK for the phone and
-one for the watch.
+GitHub builds both apps after every push and puts them on the
+[latest build](https://github.com/kevinjconnorsjr/watch-app/releases/tag/latest-build) page. In the
+phone app, tap **Update both apps**. The watch downloads its own update, so it needs Wi-Fi or its
+phone connection. You can also tap **Update app** on the watch.
+
+- Android may ask you to allow installs from Wrist Gestures or to confirm the update, on either device.
+- The apps close while they update. Afterwards, open the watch app and tap **Start listening**.
+- The first watch install still needs a computer. The phone app can be installed from the page above.
+
+Android only accepts updates signed with the same key. To keep that key, add a repository secret
+named `SIGNING_PASSWORD` with at least 32 random characters. The build then stores the key on the
+latest build page, encrypted with that password. Without the secret, GitHub deletes the key after 7
+days without a build, and both apps would have to be uninstalled and installed again.
 
 ## Good to know
 
@@ -108,5 +118,7 @@ one for the watch.
 - `app/.../car/`: the watch's Bluetooth connection to the car and its key
 - `gesture/.../car/`: Tesla's signed command protocol, plain Kotlin, unit tested
 - `app/.../link/`: shares the watch's state with the phone and carries out its commands
+- `installer/`: downloads and installs updates, used by both apps
+- `.github/scripts/`: keeps the signing key and publishes each build
 - `app/.../ui/`: watch screens (settings list and the flash screen)
 - `site/`: small static website for the Tesla developer app (home page and sign-in return page)

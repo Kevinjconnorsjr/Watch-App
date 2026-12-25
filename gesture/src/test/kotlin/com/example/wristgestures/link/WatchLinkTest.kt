@@ -27,7 +27,7 @@ class WatchLinkTest {
     @Test
     fun watchStateSurvivesTheTrip() {
         val states = listOf(
-            WatchState(settings, running = true, startBlocked = false, lastGesture = "Lock = car", lastGestureAtMillis = 1_798_000_000_123, WatchMode.RECORDING, RecordingProgress(2, mismatch = true), carMessage = "Locked = yes"),
+            WatchState(settings, running = true, startBlocked = false, lastGesture = "Lock = car", lastGestureAtMillis = 1_798_000_000_123, WatchMode.RECORDING, RecordingProgress(2, mismatch = true), carMessage = "Locked = yes", build = 12, updateMessage = "Downloading"),
             WatchState(settings.copy(car = null), running = false, startBlocked = true, lastGesture = null, lastGestureAtMillis = 0),
         )
         states.forEach { assertEquals(it, WatchState.decode(it.encode())) }
@@ -39,6 +39,7 @@ class WatchLinkTest {
             WatchCommand.Start,
             WatchCommand.Stop,
             WatchCommand.SendState,
+            WatchCommand.Update,
             WatchCommand.SetAction(Gesture.SHAKE, WatchAction.BEEP),
             WatchCommand.SetSensitivity(Sensitivity.LOW),
             WatchCommand.SetMode(WatchMode.TESTING),

@@ -3,29 +3,42 @@ name: Build APKs
 on: [push, workflow_dispatch]
 
 permissions:
-  contents: read
+  contents: write # Publishes the apps to the latest-build release
+  actions: write # Deletes the temporary copy of the signing key
+
+# Two builds publishing at once could mix up their files.
+concurrency: build-apks
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      RELEASE: latest-build
+      KEY_CACHE: debug-keystore
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
-      # Android only installs an update signed with the same key as the installed app.
-      - uses: actions/cache@v4
+      # The first builds kept the signing key here. signing-key.sh moves it somewhere permanent.
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
-          key: debug-keystore
+          key: ${{ env.KEY_CACHE }}
+      - run: .github/scripts/signing-key.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      # The run number becomes the build number that the apps compare to find updates.
       - run: ./gradlew :gesture:test :app:assembleDebug :phone:assembleDebug
-      - run: |
-          mkdir apks
-          cp app/build/outputs/apk/debug/app-debug.apk apks/wrist-gestures-watch.apk
-          cp phone/build/outputs/apk/debug/phone-debug.apk apks/wrist-gestures-phone.apk
+      - run: .github/scripts/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with:
           name: wrist-gestures-apks
-          path: apks/
+          path: apks/*.apk

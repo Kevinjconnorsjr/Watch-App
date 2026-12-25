@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "WristGestures"
-include(":app", ":phone", ":gesture")
+include(":app", ":phone", ":gesture", ":installer")

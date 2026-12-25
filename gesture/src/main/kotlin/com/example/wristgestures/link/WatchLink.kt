@@ -41,6 +41,9 @@ data class WatchState(
     val recording: RecordingProgress = RecordingProgress(),
     /** How the last request to the car went, or what to do next while connecting to it. */
     val carMessage: String? = null,
+    /** The watch app's build number. */
+    val build: Int = 0,
+    val updateMessage: String? = null,
 ) {
     fun encode(): ByteArray = buildList {
         settings.actions.forEach { (gesture, action) -> add("action.${gesture.name}=${action.name}") }
@@ -56,6 +59,8 @@ data class WatchState(
         add("carVin=${settings.car?.vin.orEmpty()}")
         add("carPaired=${settings.car?.paired ?: false}")
         add("carMessage=${carMessage.orEmpty().replace('\n', ' ')}")
+        add("build=$build")
+        add("updateMessage=${updateMessage.orEmpty().replace('\n', ' ')}")
     }.joinToString("\n").encodeToByteArray()
 
     companion object {
@@ -82,6 +87,8 @@ data class WatchState(
                 mode = WatchMode.valueOf(field("mode")),
                 recording = RecordingProgress(field("recorded").toInt(), field("recordingMismatch").toBooleanStrict()),
                 carMessage = field("carMessage").ifEmpty { null },
+                build = field("build").toInt(),
+                updateMessage = field("updateMessage").ifEmpty { null },
             )
         }
     }
@@ -94,6 +101,9 @@ sealed class WatchCommand(val path: String, text: String = "") {
     data object Start : WatchCommand("/wrist-gestures/start")
     data object Stop : WatchCommand("/wrist-gestures/stop")
     data object SendState : WatchCommand("/wrist-gestures/send-state")
+
+    /** Works between different versions of the apps, so its path must never change. */
+    data object Update : WatchCommand("/wrist-gestures/update")
 
     data class SetMode(val mode: WatchMode) : WatchCommand(PATH, mode.name) {
         companion object {
@@ -143,6 +153,7 @@ sealed class WatchCommand(val path: String, text: String = "") {
             Start.path -> Start
             Stop.path -> Stop
             SendState.path -> SendState
+            Update.path -> Update
             SetAction.PATH -> {
                 val (gesture, action) = splitPair(payload.decodeToString())
                 SetAction(Gesture.valueOf(gesture), WatchAction.valueOf(action))

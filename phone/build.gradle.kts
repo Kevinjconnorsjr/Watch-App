@@ -12,9 +12,10 @@ android {
 
     defaultConfig {
         applicationId = "com.example.wristgestures" // Must match the watch app, or the two can't talk
-        minSdk = 26
+        minSdk = 31
         targetSdk = 35
-        versionCode = 1
+        // Set by GitHub, so every published build counts as newer than the last
+        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").map(String::toInt).getOrElse(1)
         versionName = "0.1.0"
     }
 
@@ -40,6 +41,7 @@ kotlin {
 
 dependencies {
     implementation(project(":gesture"))
+    implementation(project(":installer"))
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

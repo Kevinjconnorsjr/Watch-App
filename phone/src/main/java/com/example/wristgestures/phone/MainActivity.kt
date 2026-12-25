@@ -51,6 +51,7 @@ import com.example.wristgestures.link.WatchMode
 import com.example.wristgestures.link.WatchState
 import com.example.wristgestures.settings.CustomGesture
 import com.example.wristgestures.settings.Sensitivity
+import com.example.wristgestures.update.AppUpdater
 import java.util.Date
 
 private val LightColors = lightColorScheme(primary = Color(0xFF1F6F54), onPrimary = Color.White)
@@ -67,7 +68,13 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val state by connection.state.collectAsState()
-                    ControlScreen(state, onRefresh = connection::refresh, onCommand = connection::send)
+                    ControlScreen(
+                        state = state,
+                        phoneBuild = connection.phoneBuild,
+                        onRefresh = connection::refresh,
+                        onCommand = connection::send,
+                        onUpdate = connection::updateBoth,
+                    )
                 }
             }
         }
@@ -80,7 +87,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ControlScreen(state: ConnectionState, onRefresh: () -> Unit, onCommand: (WatchCommand) -> Unit) {
+private fun ControlScreen(
+    state: ConnectionState,
+    phoneBuild: Int,
+    onRefresh: () -> Unit,
+    onCommand: (WatchCommand) -> Unit,
+    onUpdate: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .safeDrawingPadding()
@@ -103,6 +116,7 @@ private fun ControlScreen(state: ConnectionState, onRefresh: () -> Unit, onComma
         } else {
             Text("Install Wrist Gestures on your watch and open it once. Its settings will then appear here.")
         }
+        UpdateCard(watch, connected = state.watchName != null, phoneBuild, onUpdate)
     }
 }
 
@@ -294,6 +308,20 @@ private fun CarCard(watch: WatchState, enabled: Boolean, onCommand: (WatchComman
             Button(onClick = { onCommand(WatchCommand.SetCar(vin)) }, enabled = enabled) { Text("Save VIN") }
         }
         watch.carMessage?.let { Text("Last message: $it") }
+    }
+}
+
+/** Works even when the watch app is too old for the rest of the screen. */
+@Composable
+private fun UpdateCard(watch: WatchState?, connected: Boolean, phoneBuild: Int, onUpdate: () -> Unit) {
+    val phoneMessage by AppUpdater.message.collectAsState()
+    SettingsCard(title = "App updates") {
+        Text("Phone: build $phoneBuild. Watch: ${watch?.let { "build ${it.build}" } ?: "not known yet"}.")
+        Text("The apps close while they update. Afterwards, open the watch app and tap Start listening.")
+        if (!connected) Text("The watch isn't connected, so only the phone app will update.")
+        Button(onClick = onUpdate) { Text(if (connected) "Update both apps" else "Update phone app") }
+        phoneMessage?.let { Text("Phone: $it") }
+        watch?.updateMessage?.let { Text("Watch: $it") }
     }
 }
 

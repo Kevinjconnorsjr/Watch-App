@@ -3,8 +3,11 @@ package com.example.wristgestures.phone
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.wristgestures.link.WatchCommand
 import com.example.wristgestures.link.WatchState
+import com.example.wristgestures.update.App
+import com.example.wristgestures.update.AppUpdater
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
@@ -12,9 +15,11 @@ import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** What the phone screen shows. [watch] is null until the watch has shared its state. */
 data class ConnectionState(
@@ -37,6 +42,9 @@ class WatchConnection(application: Application) : AndroidViewModel(application) 
     private val dataListener = DataClient.OnDataChangedListener { events ->
         events.filter { it.type == DataEvent.TYPE_CHANGED }.forEach { show(it.dataItem) }
     }
+
+    private val updater = AppUpdater(application, App.PHONE)
+    val phoneBuild = updater.currentBuild
 
     init {
         dataClient.addListener(dataListener).reportFailure("Couldn't listen to the watch")
@@ -76,6 +84,12 @@ class WatchConnection(application: Application) : AndroidViewModel(application) 
             .reportFailure("The watch didn't get that change")
     }
 
+    /** Updates both apps. The watch is asked first, because updating this app closes it. */
+    fun updateBoth() {
+        if (node != null) send(WatchCommand.Update)
+        viewModelScope.launch(Dispatchers.IO) { updater.update() }
+    }
+
     private fun show(item: DataItem) {
         if (item.uri.path != WatchState.PATH) return
         val bytes = item.data ?: return showProblem("The watch sent an empty message", null)
@@ -83,7 +97,7 @@ class WatchConnection(application: Application) : AndroidViewModel(application) 
             val watch = WatchState.decode(bytes)
             mutableState.update { it.copy(watch = watch) }
         } catch (e: IllegalArgumentException) {
-            showProblem("The watch and phone apps are different versions. Update both.", e)
+            showProblem("The watch and phone apps are different versions. Tap Update both apps.", e)
         }
     }
 

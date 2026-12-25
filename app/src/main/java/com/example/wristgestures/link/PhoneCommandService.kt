@@ -22,6 +22,7 @@ class PhoneCommandService : WearableListenerService() {
             WatchCommand.Stop -> GestureService.stop(this)
             // Receiving any message starts the app process, which publishes the current state.
             WatchCommand.SendState -> Log.d(TAG, "The phone asked for the current state")
+            WatchCommand.Update -> UpdateJob.start(this)
             is WatchCommand.SetMode -> setMode(command.mode)
             is WatchCommand.SetCustomAction -> GestureSettings(this).setCustomAction(command.id, command.action)
             is WatchCommand.RenameCustom -> GestureSettings(this).renameCustom(command.id, command.name)

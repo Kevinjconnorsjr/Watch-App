@@ -52,6 +52,11 @@
             android:exported="false"
             android:foregroundServiceType="health" />
 
+        <service
+            android:name=".link.UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Receives commands from the phone app through Google Play services. -->
         <service
             android:name=".link.PhoneCommandService"

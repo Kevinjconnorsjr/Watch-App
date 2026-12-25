@@ -32,10 +32,12 @@ import com.example.wristgestures.action.WatchAction
 import com.example.wristgestures.gesture.Gesture
 import com.example.wristgestures.gesture.GestureEngine
 import com.example.wristgestures.link.RecordingProgress
+import com.example.wristgestures.link.UpdateJob
 import com.example.wristgestures.link.WatchMode
 import com.example.wristgestures.service.GestureEvents
 import com.example.wristgestures.service.GestureService
 import com.example.wristgestures.settings.GestureSettings
+import com.example.wristgestures.update.AppUpdater
 
 class MainActivity : ComponentActivity() {
 
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 onPreview = { if (it.carCommands.isEmpty()) preview.run(it) },
                 onConnectCar = { askCarPermissions.launch(CAR_PERMISSIONS) },
                 onKeepScreenOn = ::keepScreenOn,
+                onUpdate = { UpdateJob.start(this) },
             )
         }
     }
@@ -118,6 +121,7 @@ private fun GestureScreen(
     onPreview: (WatchAction) -> Unit,
     onConnectCar: () -> Unit,
     onKeepScreenOn: (Boolean) -> Unit,
+    onUpdate: () -> Unit,
 ) {
     val running by GestureEvents.running.collectAsState()
     val last by GestureEvents.lastGesture.collectAsState()
@@ -127,6 +131,7 @@ private fun GestureScreen(
     val carMessage by GestureEvents.carMessage.collectAsState()
     val carPairing by GestureEvents.carPairing.collectAsState()
     LaunchedEffect(carPairing) { onKeepScreenOn(carPairing) }
+    val updateMessage by AppUpdater.message.collectAsState()
     val listState = rememberScalingLazyListState()
 
     MaterialTheme {
@@ -247,6 +252,20 @@ private fun GestureScreen(
                 }
 
                 carMessage?.let { message ->
+                    item { Text(message, style = MaterialTheme.typography.caption1, textAlign = TextAlign.Center) }
+                }
+
+                item {
+                    Chip(
+                        onClick = onUpdate,
+                        label = { Text("Update app") },
+                        secondaryLabel = { Text("Get the newest build") },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                updateMessage?.let { message ->
                     item { Text(message, style = MaterialTheme.typography.caption1, textAlign = TextAlign.Center) }
                 }
 
